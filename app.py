@@ -1,41 +1,45 @@
+# ==============================================================================
+# 0. REQUIRED LIBRARIES & DEPENDENCIES
+# ==============================================================================
+# --- Standard Libraries ---
 import io
-import os
 import json
+import os
 from datetime import datetime, timedelta
 
-# --- Third Party Libraries ---
-import streamlit as st
+# --- Third-Party Libraries ---
+import matplotlib.pyplot as plt
 import pandas as pd
 import plotly.express as px
-import matplotlib.pyplot as plt
-import seaborn as sns
-from PIL import Image
+import streamlit as st
 from dotenv import load_dotenv
+from PIL import Image
 
 # --- Google AI ---
 from google import genai
 
 # --- LangChain Ecosystem ---
+from langchain_classic.memory import ConversationBufferMemory
+from langchain_community.callbacks.streamlit import StreamlitCallbackHandler
 from langchain_experimental.agents.agent_toolkits import create_pandas_dataframe_agent
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_community.callbacks.streamlit import StreamlitCallbackHandler
-from langchain_classic.memory import ConversationBufferMemory
 
 # --- Local Modules ---
 from function import (
-    init_state, 
-    reset_state,
-    change_on_upload, 
-    send_expense, 
-    send_income, 
-    get_expense, 
+    change_on_upload,
+    get_expense,
     get_income,
-    send_update
+    init_state,
+    reset_state,
+    send_expense,
+    send_income,
+    send_update,
 )
 
-# ==========================================
+
+# ==============================================================================
 # 1. INITIALIZATION & SETUP
-# ==========================================
+# ==============================================================================
 # Initialize session state for data persistence
 init_state()
 
@@ -45,14 +49,15 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
 # Configure global page settings, including the browser tab title and icon
 st.set_page_config(
-    page_title="SpendSense", 
+    page_title="SpendSense",
     page_icon="💸",
-    layout="wide"
+    layout="wide",
 )
 
-# ==========================================
+
+# ==============================================================================
 # 2. MAIN UI LAYOUT
-# ==========================================
+# ==============================================================================
 # Render the main application header
 st.title("💸 SpendSense")
 
@@ -65,9 +70,10 @@ st.markdown(
     """
 )
 
-# ==========================================
+
+# ==============================================================================
 # 3. SIDEBAR CONFIGURATION
-# ==========================================
+# ==============================================================================
 with st.sidebar:
     st.header("⚙️ Configuration")
 
@@ -75,15 +81,15 @@ with st.sidebar:
     st.markdown("<br>", unsafe_allow_html=True)
 
     # 1. Navigation Mapping
-    # Dictionary to map internal logical keys (used in code) 
+    # Dictionary to map internal logical keys (used in code)
     # to user-friendly display labels (seen in UI).
     mode_icons = {
         "Income": "💰 Record Income",
         "Expense": "💸 Track Expense",
         "Dashboard": "📊 Dashboard Analytics",
-        "Comparison": "🆚 Compare Trends",    
+        "Comparison": "🆚 Compare Trends",
         "Edit & Delete": "✏️ Manage Data",
-        "Ask AI": "💬 Ask AI"
+        "Ask AI": "💬 Ask AI",
     }
 
     # 2. Main Navigation Menu
@@ -94,29 +100,40 @@ with st.sidebar:
         options=["Income", "Expense", "Dashboard", "Comparison", "Edit & Delete", "Ask AI"],
         format_func=lambda option: mode_icons.get(option),
         index=0,
-        help="Select the module you want to access."
+        help="Select the module you want to access.",
     )
 
-# ==========================================
+
+# ==============================================================================
 # 4. APPLICATION LOGIC
-# ==========================================
+# ==============================================================================
 # Initialize Google Gemini Client
-# Uses session state key if available, otherwise relies on .env fallback
+# Uses GOOGLE_API_KEY loaded from environment variables (.env)
 client = genai.Client(api_key=GOOGLE_API_KEY)
 
 # Set current timezone (UTC+7 for WIB)
-current_time = (datetime.utcnow() + timedelta(hours=7))
+current_time = datetime.utcnow() + timedelta(hours=7)
 
-# ------------------------------------------
+
+# ------------------------------------------------------------------------------
 # MODULE: EXPENSE TRACKER
-# ------------------------------------------
+# ------------------------------------------------------------------------------
 if part == "Expense":
     # Add visual separation and main title
     st.divider()
     st.subheader("💸 Track New Expense")
 
     # Defined categories for expense tracking (Standardized in English)
-    category_list = ["Food", "Beverage", "Electronics", "Transportation", "Insurance", "Entertainment", "Investment", "Unknown"]
+    category_list = [
+        "Food",
+        "Beverage",
+        "Electronics",
+        "Transportation",
+        "Insurance",
+        "Entertainment",
+        "Investment",
+        "Unknown",
+    ]
 
     # Initialize tabs for different input methods
     scan, manual = st.tabs(["📸 Scan Receipt", "📝 Manual Entry"])
@@ -127,10 +144,10 @@ if part == "Expense":
     with scan:
         # 1. Image Input Section
         uploaded_image = st.file_uploader(
-            "📂 Upload Receipt Image", 
+            "📂 Upload Receipt Image",
             type=["jpg", "jpeg", "png", "webp"],
             on_change=change_on_upload,
-            help="Supported formats: JPG, PNG, WEBP."
+            help="Supported formats: JPG, PNG, WEBP.",
         )
 
         st.markdown("<div style='text-align: center;'><b>— OR —</b></div>", unsafe_allow_html=True)
@@ -140,7 +157,7 @@ if part == "Expense":
             "Capture Receipt",
             disabled=not enable,
             on_change=change_on_upload,
-            help="Take a clear photo of your receipt."
+            help="Take a clear photo of your receipt.",
         )
 
         # Priority logic for image selection
@@ -155,18 +172,18 @@ if part == "Expense":
         process_btn = st.button(
             "✨ Process Image",
             use_container_width=True,
-            help="Extract transaction details using Gemini AI."
-        )        
-        
+            help="Extract transaction details using Gemini AI.",
+        )
+
         # 3. AI Processing Logic
         if img is not None and process_btn:
             # Display source image
             st.image(img, caption="Source Image", use_container_width=True)
 
             img = Image.open(img)
-            
+
             # Prompt Engineering (English):
-            # strict instructions for dictionary output and category matching.
+            # Strict instructions for dictionary output and category matching.
             prompt = """
                 Please provide the output as a clean dictionary (JSON format).
                 The output must ONLY include these 3 keys:
@@ -177,13 +194,13 @@ if part == "Expense":
                 If the uploaded image is NOT a receipt or invoice, return exactly: "Please upload a valid receipt".
                 If the image is too blurry or unclear, return exactly: "Image is unclear, please retake".
             """
-            
-            model_id = 'gemini-2.5-flash'
-            
+
+            model_id = "gemini-2.5-flash"
+
             # Execute API Call
             response = client.models.generate_content(
                 model=model_id,
-                contents=[img, prompt]
+                contents=[img, prompt],
             )
 
             # 4. Response Parsing & Error Handling
@@ -221,11 +238,14 @@ if part == "Expense":
 
                 with st.expander("📝 Verify & Edit Details", expanded=True):
                     with st.form("edit_scanned_form"):
-                        st.markdown("### 🔍 Review Results\nPlease check the extracted details below and correct any errors.")
+                        st.markdown(
+                            "### 🔍 Review Results\n"
+                            "Please check the extracted details below and correct any errors."
+                        )
 
                         # Form Inputs (Pre-filled with AI Data)
                         datetime_val = st.datetime_input(
-                            "📅 Transaction Date", 
+                            "📅 Transaction Date",
                             current_time,
                             help="Select the exact date and time of transaction.",
                         )
@@ -233,25 +253,29 @@ if part == "Expense":
                         place_name = st.text_input(
                             "📍 Place / Merchant",
                             value=data_dict.get("Place", None),
-                            help="Name of the store or merchant."
+                            help="Name of the store or merchant.",
                         )
 
                         # Logic to map AI category to the list index safely
                         current_category = data_dict.get("Category", "Unknown")
                         # Default to last index ("Unknown") if category is not found
-                        category_index = category_list.index(current_category) if current_category in category_list else 7
-                        
+                        category_index = (
+                            category_list.index(current_category)
+                            if current_category in category_list
+                            else 7
+                        )
+
                         category = st.selectbox(
                             "🏷️ Category",
                             options=category_list,
                             index=category_index,
-                            help="Select the expense category."
+                            help="Select the expense category.",
                         )
 
                         total = st.number_input(
                             "💰 Total Amount",
                             value=data_dict.get("Total", 0),
-                            help="Total expense amount."
+                            help="Total expense amount.",
                         )
 
                         submitted = st.form_submit_button("✅ Confirm Details")
@@ -266,13 +290,17 @@ if part == "Expense":
                         f"- 💰 Total: `{total}`"
                     )
 
-                send_btn = st.button("💾 Save to Google Sheets", use_container_width=True, help="Save this record to Google Sheets.")
+                send_btn = st.button(
+                    "💾 Save to Google Sheets",
+                    use_container_width=True,
+                    help="Save this record to Google Sheets.",
+                )
 
                 if datetime_val and place_name and category and total and send_btn:
                     send_expense(datetime_val, place_name, category, total)
                     st.toast("✅ Record saved successfully!", icon="🎉")
                     st.success("✅ **Success:** Expense data has been pushed to the spreadsheet.")
-                    
+
                 elif not datetime_val or not place_name or not category or not total:
                     if send_btn:
                         st.warning("⚠️ **Missing Information:** Please ensure all fields are filled before saving.")
@@ -288,30 +316,30 @@ if part == "Expense":
     with manual:
         with st.form("manual_input_form"):
             st.markdown("### 📝 Manual Entry Form")
-            
+
             datetime_val = st.datetime_input(
-                "📅 Transaction Date", 
+                "📅 Transaction Date",
                 current_time,
-                help="When did this transaction happen?"
+                help="When did this transaction happen?",
             )
 
             place_name = st.text_input(
                 "📍 Place / Merchant",
-                value="Indomaret", # Default value example
-                help="Where did you spend the money?"
+                value="Indomaret",  # Default value example
+                help="Where did you spend the money?",
             )
 
             category = st.selectbox(
                 "🏷️ Category",
                 options=category_list,
                 index=0,
-                help="Classify your expense."
+                help="Classify your expense.",
             )
 
             total = st.number_input(
                 "💰 Total Amount",
                 value=10000,
-                help="How much did you spend?"
+                help="How much did you spend?",
             )
 
             submitted = st.form_submit_button("✅ Submit Expense")
@@ -324,19 +352,20 @@ if part == "Expense":
                 st.success("✅ **Success:** Manual entry saved.")
             elif not datetime_val or not place_name or not category or not total:
                 st.warning("⚠️ **Missing Information:** Please fill in all fields.")
-        
+
         # Display warning if fields are incomplete but not yet submitted
         elif not datetime_val or not place_name or not category or not total:
             st.info("ℹ️ Please fill in the form above.")
 
-# ------------------------------------------
+
+# ------------------------------------------------------------------------------
 # MODULE: INCOME TRACKER
-# ------------------------------------------
+# ------------------------------------------------------------------------------
 elif part == "Income":
     # Add visual separation and main title
     st.divider()
     st.subheader("💰 Record New Income")
-    
+
     # Defined categories for income sources (Standardized in English)
     category_list = ["Salary", "Allowance", "Bonus", "Freelance", "Investment", "Gift", "Other"]
 
@@ -349,10 +378,10 @@ elif part == "Income":
     with scan:
         # 1. Image Input Section
         uploaded_image = st.file_uploader(
-            "📂 Upload Proof of Income", 
+            "📂 Upload Proof of Income",
             type=["jpg", "jpeg", "png", "webp"],
             on_change=change_on_upload,
-            help="Supported formats: JPG, PNG, WEBP (e.g., Transfer screenshot, Payslip)."
+            help="Supported formats: JPG, PNG, WEBP (e.g., Transfer screenshot, Payslip).",
         )
 
         st.markdown("<div style='text-align: center;'><b>— OR —</b></div>", unsafe_allow_html=True)
@@ -362,7 +391,7 @@ elif part == "Income":
             "Capture Proof",
             disabled=not enable,
             on_change=change_on_upload,
-            help="Take a clear photo of your payslip or proof."
+            help="Take a clear photo of your payslip or proof.",
         )
 
         # Priority logic for image selection
@@ -377,16 +406,16 @@ elif part == "Income":
         process_btn = st.button(
             "✨ Process Image",
             use_container_width=True,
-            help="Extract income details using Gemini AI."
-        )        
-        
+            help="Extract income details using Gemini AI.",
+        )
+
         # 3. AI Processing Logic
         if img is not None and process_btn:
             # Display source image
             st.image(img, caption="Source Image", use_container_width=True)
 
             img = Image.open(img)
-            
+
             # Prompt Engineering (Adapted for Income):
             # Instructs Gemini to extract Source/Payer instead of Merchant.
             prompt = """
@@ -399,13 +428,13 @@ elif part == "Income":
                 If the uploaded image is NOT a valid proof of income (like payslip, transfer screenshot), return exactly: "Please upload a valid proof".
                 If the image is too blurry or unclear, return exactly: "Image is unclear, please retake".
             """
-            
-            model_id = 'gemini-2.5-flash'
-            
+
+            model_id = "gemini-2.5-flash"
+
             # Execute API Call
             response = client.models.generate_content(
                 model=model_id,
-                contents=[img, prompt]
+                contents=[img, prompt],
             )
 
             # 4. Response Parsing & Error Handling
@@ -443,11 +472,14 @@ elif part == "Income":
 
                 with st.expander("📝 Verify & Edit Details", expanded=True):
                     with st.form("edit_scanned_income_form"):
-                        st.markdown("### 🔍 Review Results\nPlease check the extracted details below and correct any errors.")
+                        st.markdown(
+                            "### 🔍 Review Results\n"
+                            "Please check the extracted details below and correct any errors."
+                        )
 
                         # Form Inputs (Pre-filled with AI Data)
                         datetime_val = st.datetime_input(
-                            "📅 Date Received", 
+                            "📅 Date Received",
                             current_time,
                             help="Select the exact date and time the income was received.",
                         )
@@ -455,25 +487,29 @@ elif part == "Income":
                         from_where = st.text_input(
                             "📍 Source / Payer",
                             value=data_dict.get("Place", None),
-                            help="Who sent this money? (e.g., Office, Parents, Client)."
+                            help="Who sent this money? (e.g., Office, Parents, Client).",
                         )
 
                         # Logic to map AI category to the list index safely
                         current_category = data_dict.get("Category", "Other")
                         # Default to last index ("Other") if category is not found
-                        category_index = category_list.index(current_category) if current_category in category_list else 6
-                        
+                        category_index = (
+                            category_list.index(current_category)
+                            if current_category in category_list
+                            else 6
+                        )
+
                         category = st.selectbox(
                             "🏷️ Category",
                             options=category_list,
                             index=category_index,
-                            help="Classify the income source."
+                            help="Classify the income source.",
                         )
 
                         total = st.number_input(
                             "💰 Total Amount",
                             value=data_dict.get("Total", 0),
-                            help="Total income amount."
+                            help="Total income amount.",
                         )
 
                         submitted = st.form_submit_button("✅ Confirm Details")
@@ -488,14 +524,18 @@ elif part == "Income":
                         f"- 💰 Total: `{total}`"
                     )
 
-                send_btn = st.button("💾 Save to Google Sheets", use_container_width=True, help="Save this record to Google Sheets.")
+                send_btn = st.button(
+                    "💾 Save to Google Sheets",
+                    use_container_width=True,
+                    help="Save this record to Google Sheets.",
+                )
 
                 if datetime_val and from_where and category and total and send_btn:
                     # IMPORTANT: Calling send_income instead of send_expense
                     send_income(datetime_val, from_where, category, total)
                     st.toast("✅ Income saved successfully!", icon="🎉")
                     st.success("✅ **Success:** Income data has been pushed to the spreadsheet.")
-                    
+
                 elif not datetime_val or not from_where or not category or not total:
                     if send_btn:
                         st.warning("⚠️ **Missing Information:** Please ensure all fields are filled before saving.")
@@ -511,30 +551,30 @@ elif part == "Income":
     with manual:
         with st.form("manual_income_input_form"):
             st.markdown("### 📝 Manual Entry Form")
-            
+
             datetime_val = st.datetime_input(
-                "📅 Date Received", 
+                "📅 Date Received",
                 current_time,
-                help="When did you receive this money?"
+                help="When did you receive this money?",
             )
 
             from_where = st.text_input(
                 "📍 Source / Payer",
-                value="Office", # Default value example
-                help="Where did this money come from?"
+                value="Office",  # Default value example
+                help="Where did this money come from?",
             )
 
             category = st.selectbox(
                 "🏷️ Category",
                 options=category_list,
                 index=0,
-                help="Classify your income."
+                help="Classify your income.",
             )
 
             total = st.number_input(
                 "💰 Total Amount",
                 value=1000000,
-                help="How much did you receive?"
+                help="How much did you receive?",
             )
 
             submitted = st.form_submit_button("✅ Submit Income")
@@ -548,11 +588,15 @@ elif part == "Income":
                 st.success("✅ **Success:** Manual entry saved.")
             elif not datetime_val or not from_where or not category or not total:
                 st.warning("⚠️ **Missing Information:** Please fill in all fields.")
-        
+
         # Display warning if fields are incomplete but not yet submitted
         elif not datetime_val or not from_where or not category or not total:
             st.info("ℹ️ Please fill in the form above.")
 
+
+# ------------------------------------------------------------------------------
+# MODULE: FINANCIAL DASHBOARD
+# ------------------------------------------------------------------------------
 elif part == "Dashboard":
     # Add visual separation and main title
     st.divider()
@@ -580,10 +624,10 @@ elif part == "Dashboard":
             ["Monthly", "Yearly"],
             index=0,
             horizontal=True,
-            help="Select the time granularity: Monthly (Day-by-Day) or Yearly (Month-by-Month)."
+            help="Select the time granularity: Monthly (Day-by-Day) or Yearly (Month-by-Month).",
         )
 
-    st.markdown("---") # Add a divider line
+    st.markdown("---")  # Add a divider line
 
     # Fetch latest dataframes
     df_expense = get_expense()
@@ -597,29 +641,37 @@ elif part == "Dashboard":
 
     # Define standard month order for sorting logic
     month_order = [
-        "January", "February", "March", "April", "May", "June", 
-        "July", "August", "September", "October", "November", "December"
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
     ]
 
     # ==========================================
     # 2. Dynamic Filtering Logic
     # ==========================================
-    # Note: 'chosed_filter_mode' must be defined in the Sidebar (e.g., st.sidebar.radio)
-    
+    # Uses 'chosed_filter_mode' selected in the Control Panel above.
+
     # Calculate available Date ranges for dropdowns
     raw_month_list = set(df_expense["Month"].unique()).union(set(df_income["Month"].unique()))
     ordered_month_list = sorted(list(raw_month_list), key=lambda m: month_order.index(m))
-    
+
     # Determine default Month index (Current Month)
     current_month_name = datetime.now().strftime("%B")
-    current_month_idx = ordered_month_list.index(current_month_name) if current_month_name in ordered_month_list else 0
+    current_month_idx = (
+        ordered_month_list.index(current_month_name)
+        if current_month_name in ordered_month_list
+        else 0
+    )
 
     raw_year_list = set(df_expense["Year"].unique()).union(set(df_income["Year"].unique()))
     ordered_year_list = sorted(list(raw_year_list), reverse=True)
-    
+
     # Determine default Year index (Current Year)
     current_year_val = datetime.now().year
-    current_year_idx = ordered_year_list.index(current_year_val) if current_year_val in ordered_year_list else 0
+    current_year_idx = (
+        ordered_year_list.index(current_year_val)
+        if current_year_val in ordered_year_list
+        else 0
+    )
 
     # --- FILTER OPTION A: MONTHLY VIEW ---
     if chosed_filter_mode == "Monthly":
@@ -630,7 +682,7 @@ elif part == "Dashboard":
                 "Select Month",
                 ordered_month_list,
                 index=current_month_idx,
-                help="Filter data by specific month."
+                help="Filter data by specific month.",
             )
 
         with col_year:
@@ -638,13 +690,17 @@ elif part == "Dashboard":
                 "Select Year",
                 ordered_year_list,
                 index=current_year_idx,
-                help="Filter data by specific year."
+                help="Filter data by specific year.",
             )
 
         # Apply Filter to DataFrames
-        df_expense = df_expense[(df_expense["Month"] == selected_month) & (df_expense["Year"] == selected_year)]
-        df_income = df_income[(df_income["Month"] == selected_month) & (df_income["Year"] == selected_year)]
-        
+        df_expense = df_expense[
+            (df_expense["Month"] == selected_month) & (df_expense["Year"] == selected_year)
+        ]
+        df_income = df_income[
+            (df_income["Month"] == selected_month) & (df_income["Year"] == selected_year)
+        ]
+
         # Set X-Axis to 'Day' (1-31) for line charts
         col_for_lineplot_x = "Day"
 
@@ -654,12 +710,12 @@ elif part == "Dashboard":
             "Select Year",
             ordered_year_list,
             index=current_year_idx,
-            help="Filter data by specific year."
+            help="Filter data by specific year.",
         )
 
         # Apply Filter to DataFrames
         df_expense = df_expense[df_expense["Year"] == selected_year]
-        df_income = df_income[df_income["Year"] == selected_year]  
+        df_income = df_income[df_income["Year"] == selected_year]
 
         # Set X-Axis to 'Month' (Jan-Dec) for line charts
         col_for_lineplot_x = "Month"
@@ -670,7 +726,7 @@ elif part == "Dashboard":
     # Calculate totals safely (handle empty dataframes)
     total_inc = df_income["Total"].sum() if not df_income.empty else 0
     total_exp = df_expense["Total"].sum() if not df_expense.empty else 0
-    
+
     # Net Balance Calculation
     remaining = total_inc - total_exp
 
@@ -680,36 +736,36 @@ elif part == "Dashboard":
     # --- KPI 1: Income ---
     with m1:
         st.metric(
-            label="💰 Total Income", 
+            label="💰 Total Income",
             value=f"Rp {total_inc:,.0f}",
-            help="Total cumulative income for the selected period."
+            help="Total cumulative income for the selected period.",
         )
 
     # --- KPI 2: Expense ---
     with m2:
         st.metric(
-            label="💸 Total Expense", 
+            label="💸 Total Expense",
             value=f"Rp {total_exp:,.0f}",
-            delta=f"-Rp {total_exp:,.0f}", # Negative delta shows red arrow (outflow)
-            help="Total cumulative expenses for the selected period."
+            delta=f"-Rp {total_exp:,.0f}",  # Negative delta shows red arrow (outflow)
+            help="Total cumulative expenses for the selected period.",
         )
 
     # --- KPI 3: Net Balance ---
     with m3:
         st.metric(
-            label="📊 Net Balance", 
-            value=f"Rp {remaining:,.0f}", 
-            delta=f"{remaining:,.0f}", # Positive=Green, Negative=Red
-            help="Net profit or loss (Income - Expense)."
+            label="📊 Net Balance",
+            value=f"Rp {remaining:,.0f}",
+            delta=f"{remaining:,.0f}",  # Positive=Green, Negative=Red
+            help="Net profit or loss (Income - Expense).",
         )
-    
+
     st.markdown("---")
 
     # ==========================================
     # 4. Raw Data Preview
     # ==========================================
     st.subheader("📋 Transaction Details")
-    
+
     col_exp_table, col_inc_table = st.columns(2)
 
     with col_exp_table:
@@ -722,7 +778,7 @@ elif part == "Dashboard":
 
     with col_inc_table:
         st.caption("💹 Income Records")
-        if not df_income.empty: 
+        if not df_income.empty:
             view_df_income = df_income[["DateTime", "Place Name", "Category", "Total"]]
             st.dataframe(view_df_income, use_container_width=True, hide_index=True)
         else:
@@ -741,7 +797,7 @@ elif part == "Dashboard":
     if not df_expense.empty or not df_income.empty:
         # Merge datasets vertically
         df_all = pd.concat([df_expense, df_income], axis=0)
-        
+
         # --- CHART A: TOTAL COMPARISON (BAR) ---
         total_by_type = df_all.groupby("Type")["Total"].sum().reset_index()
 
@@ -751,28 +807,28 @@ elif part == "Dashboard":
             y="Total",
             color="Type",
             title="Total Income vs Total Expense",
-            color_discrete_map={"Income": "#2ecc71", "Expense": "#e74c3c"}, # Custom Green/Red
-            text_auto='.2s' # Auto-format text on bars
+            color_discrete_map={"Income": "#2ecc71", "Expense": "#e74c3c"},  # Custom Green/Red
+            text_auto=".2s",  # Auto-format text on bars
         )
         st.plotly_chart(fig_type, use_container_width=True)
-       
+
         # --- CHART B: TREND MOVEMENT (LINE) ---
         # Group by Time Unit (Date/Month) and Type
         daily_trend = df_all.groupby([col_for_lineplot_x, "Type"])["Total"].sum().reset_index()
 
         fig_trend = px.line(
-            daily_trend, 
-            x=col_for_lineplot_x, 
-            y="Total", 
+            daily_trend,
+            x=col_for_lineplot_x,
+            y="Total",
             color="Type",
             markers=True,
             title="Income & Expense Trend Over Time",
-            color_discrete_map={"Income": "#2ecc71", "Expense": "#e74c3c"}
+            color_discrete_map={"Income": "#2ecc71", "Expense": "#e74c3c"},
         )
 
         # Format Tooltip & Axis
         fig_trend.update_layout(yaxis_tickformat=",.0f")
-        fig_trend.update_traces(hovertemplate='%{y:,.0f}') 
+        fig_trend.update_traces(hovertemplate="%{y:,.0f}")
 
         # X-Axis Formatting based on mode
         if chosed_filter_mode == "Monthly":
@@ -782,61 +838,73 @@ elif part == "Dashboard":
             # Show Month Names in correct order
             fig_trend.update_xaxes(
                 dtick=None,
-                type='category',
-                categoryorder='array',
+                type="category",
+                categoryorder="array",
                 categoryarray=month_order,
-                title="Month"
+                title="Month",
             )
-        
+
         st.plotly_chart(fig_trend, use_container_width=True)
 
     else:
         st.warning("⚠️ **Insufficient Data:** Please add both Income and Expense records to view charts.")
 
-    # ==========================================    
+    # ==========================================
     # 6. Category Breakdown (Pie Charts)
     # ==========================================
     col_expense, col_income = st.columns(2)
-    
+
     # -- Left Column: Expense Analysis --
     with col_expense:
         if len(df_expense) > 0:
             # Calculate percentage share per category
-            total_expense_by_category = round((df_expense.groupby("Category")["Total"].sum() / df_expense["Total"].sum()) * 100, 2)
+            total_expense_by_category = round(
+                (df_expense.groupby("Category")["Total"].sum() / df_expense["Total"].sum()) * 100,
+                2,
+            )
 
             # Generate Pie Chart using Plotly
             fig = px.pie(
-                total_expense_by_category, 
-                names=total_expense_by_category.index, 
-                values=total_expense_by_category.values, 
-                title="💸 Expense Breakdown"
+                total_expense_by_category,
+                names=total_expense_by_category.index,
+                values=total_expense_by_category.values,
+                title="💸 Expense Breakdown",
             )
             st.plotly_chart(fig, use_container_width=True)
 
             # Automated Insight
-            st.info(f"💡 **Insight:** You spent **{total_expense_by_category.max()}%** of your money on **{total_expense_by_category.idxmax()}**.")
+            st.info(
+                f"💡 **Insight:** You spent **{total_expense_by_category.max()}%** "
+                f"of your money on **{total_expense_by_category.idxmax()}**."
+            )
         else:
-            st.info("ℹ️ No expense data available for analysis.")   
+            st.info("ℹ️ No expense data available for analysis.")
 
     # -- Right Column: Income Analysis --
     with col_income:
         if len(df_income) > 0:
             # Calculate percentage share per category
-            total_income_by_category = round((df_income.groupby("Category")["Total"].sum() / df_income["Total"].sum()) * 100, 2)
+            total_income_by_category = round(
+                (df_income.groupby("Category")["Total"].sum() / df_income["Total"].sum()) * 100,
+                2,
+            )
 
             # Generate Pie Chart using Plotly
             fig = px.pie(
-                total_income_by_category, 
-                names=total_income_by_category.index, 
-                values=total_income_by_category.values, 
-                title="💰 Income Sources"
+                total_income_by_category,
+                names=total_income_by_category.index,
+                values=total_income_by_category.values,
+                title="💰 Income Sources",
             )
             st.plotly_chart(fig, use_container_width=True)
 
             # Automated Insight
-            st.info(f"💡 **Insight:** You receive **{total_income_by_category.max()}%** of your income from **{total_income_by_category.idxmax()}**.")
+            st.info(
+                f"💡 **Insight:** You receive **{total_income_by_category.max()}%** "
+                f"of your income from **{total_income_by_category.idxmax()}**."
+            )
         else:
-            st.info("ℹ️ No income data available for analysis.")   
+            st.info("ℹ️ No income data available for analysis.")
 
     # ==========================================
     # 7. Behavioral Insight: Top Ranking (Expenses vs Income)
@@ -852,20 +920,23 @@ elif part == "Dashboard":
             total_visited_store = len(most_visited_store)
 
             st.markdown("### 🏆 Top 3 Most Visited Places")
-            
+
             # Scenario A: User has visited exactly 3 or more unique places
             if total_visited_store == 3:
                 for i, store in enumerate(most_visited_store, 1):
                     st.markdown(f"{i}. 🏪 **{store}**")
-            
+
             # Scenario B: User has visited less than 3 unique places
             elif total_visited_store > 0 and total_visited_store < 3:
                 for store in most_visited_store:
                     st.markdown(f"- 🏪 {store}")
-                
+
                 # Insight message
-                st.info(f"ℹ️ You have only visited **{total_visited_store}** distinct locations: **{', '.join(most_visited_store)}**.")
-            
+                st.info(
+                    f"ℹ️ You have only visited **{total_visited_store}** distinct locations: "
+                    f"**{', '.join(most_visited_store)}**."
+                )
+
             # Scenario C: Data exists but list is empty (Safety fallback)
             else:
                 st.info("ℹ️ Not enough data to generate store ranking.")
@@ -878,24 +949,31 @@ elif part == "Dashboard":
             total_money_source = len(top_money_source)
 
             st.markdown("### 💰 Top 3 Income Sources")
-            
+
             # Scenario A: User has exactly 3 or more unique income sources
             if total_money_source == 3:
                 for i, source in enumerate(top_money_source, 1):
                     st.markdown(f"{i}. 🏦 **{source}**")
-            
+
             # Scenario B: User has less than 3 unique income sources
             elif total_money_source > 0 and total_money_source < 3:
                 for source in top_money_source:
                     st.markdown(f"- 🏦 {source}")
-                
+
                 # Insight message (Corrected context from 'visited' to 'received from')
-                st.info(f"ℹ️ You have received money from **{total_money_source}** distinct sources: **{', '.join(top_money_source)}**.")
-            
+                st.info(
+                    f"ℹ️ You have received money from **{total_money_source}** distinct sources: "
+                    f"**{', '.join(top_money_source)}**."
+                )
+
             # Scenario C: Safety fallback
             else:
                 st.info("ℹ️ Not enough data to generate income ranking.")
 
+
+# ------------------------------------------------------------------------------
+# MODULE: COMPARISON & TRENDS
+# ------------------------------------------------------------------------------
 elif part == "Comparison":
     # Add visual separation and main title
     st.divider()
@@ -921,38 +999,41 @@ elif part == "Comparison":
 
     # Define standard month order for sorting
     month_order = [
-        "January", "February", "March", "April", "May", "June", 
-        "July", "August", "September", "October", "November", "December"
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
     ]
 
     # Get unique years and months from both datasets for filter options
     all_years = sorted(list(set(df_expense["Year"]).union(set(df_income["Year"]))), reverse=True)
-    all_months = sorted(list(set(df_expense["Month"]).union(set(df_income["Month"]))), key=lambda m: month_order.index(m))
+    all_months = sorted(
+        list(set(df_expense["Month"]).union(set(df_income["Month"]))),
+        key=lambda m: month_order.index(m),
+    )
 
     # ==========================================
     # 2. Filter Configuration
     # ==========================================
     col_type, col_mode = st.columns(2)
-    
+
     with col_type:
         target_type = st.selectbox(
-            "1. Analyze What?", 
+            "1. Analyze What?",
             ["Expense", "Income"],
-            help="Select the financial metric to analyze."
+            help="Select the financial metric to analyze.",
         )
-    
+
     with col_mode:
         filter_mode = st.selectbox(
-            "2. Comparison Mode", 
+            "2. Comparison Mode",
             ["Monthly (Month vs Month)", "Yearly (Year vs Year)"],
-            help="Choose between comparing different months in a specific year, or different years side-by-side."
+            help="Choose between comparing different months in a specific year, or different years side-by-side.",
         )
 
     # Set data source and color palette based on selection
     if target_type == "Expense":
         df_target = df_expense.copy()
         # Use Red shades for Expenses
-        line_color = px.colors.sequential.Reds[3:] 
+        line_color = px.colors.sequential.Reds[3:]
     else:
         df_target = df_income.copy()
         # Use Green shades for Income
@@ -961,7 +1042,6 @@ elif part == "Comparison":
     # ==========================================
     # 3. Visualization Logic
     # ==========================================
-    
     # --- OPTION A: MONTHLY COMPARISON (Within a Year) ---
     if filter_mode == "Monthly (Month vs Month)":
         col_month, col_year = st.columns(2)
@@ -971,7 +1051,7 @@ elif part == "Comparison":
                 "Select Year",
                 all_years,
                 index=all_years.index(datetime.now().year) if datetime.now().year in all_years else 0,
-                help="Pick the year for the monthly breakdown."
+                help="Pick the year for the monthly breakdown.",
             )
 
         with col_month:
@@ -979,14 +1059,13 @@ elif part == "Comparison":
                 "Select Months to Compare",
                 all_months,
                 default=all_months[:3] if len(all_months) >= 3 else all_months,
-                help="Compare daily trends across these months."
+                help="Compare daily trends across these months.",
             )
 
         if selected_months and selected_year:
             # Filter data: Match selected months AND the specific year
             df_viz = df_target[
-                (df_target["Month"].isin(selected_months)) & 
-                (df_target["Year"] == selected_year)
+                (df_target["Month"].isin(selected_months)) & (df_target["Year"] == selected_year)
             ]
 
             # Aggregate data: Sum total per Day and Month
@@ -995,13 +1074,13 @@ elif part == "Comparison":
 
             # Plot Line Chart
             fig = px.line(
-                df_grouped, 
-                x="Day", 
-                y="Total", 
-                color="Month", 
+                df_grouped,
+                x="Day",
+                y="Total",
+                color="Month",
                 markers=True,
                 title=f"Daily {target_type} Trends: {' vs '.join(selected_months)} ({selected_year})",
-                color_discrete_sequence=line_color
+                color_discrete_sequence=line_color,
             )
 
             # Ensure X-axis shows all days (1-31) clearly
@@ -1013,7 +1092,7 @@ elif part == "Comparison":
             "Select Years to Compare",
             all_years,
             default=all_years[:2] if len(all_years) >= 2 else all_years,
-            help="Compare monthly performance across different years."
+            help="Compare monthly performance across different years.",
         )
 
         if selected_years:
@@ -1025,17 +1104,17 @@ elif part == "Comparison":
 
             # Plot Line Chart
             fig = px.line(
-                df_grouped, 
-                x="Month", 
-                y="Total", 
-                color="Year", 
+                df_grouped,
+                x="Month",
+                y="Total",
+                color="Year",
                 markers=True,
                 title=f"Yearly {target_type} Comparison ({', '.join(map(str, selected_years))})",
-                color_discrete_sequence=line_color
+                color_discrete_sequence=line_color,
             )
-            
+
             # Ensure X-axis follows standard calendar order (Jan -> Dec)
-            fig.update_xaxes(categoryorder='array', categoryarray=month_order, title="Month")
+            fig.update_xaxes(categoryorder="array", categoryarray=month_order, title="Month")
 
     # ==========================================
     # 4. Final Chart Rendering
@@ -1044,12 +1123,16 @@ elif part == "Comparison":
         # Format Y-axis with commas (e.g., 1,000,000)
         fig.update_layout(yaxis_tickformat=",.0f")
         # Format tooltip hover
-        fig.update_traces(hovertemplate='%{y:,.0f}')
-        
+        fig.update_traces(hovertemplate="%{y:,.0f}")
+
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("Please select data parameters above to generate the chart.", icon="👆")
 
+
+# ------------------------------------------------------------------------------
+# MODULE: EDIT & DELETE DATA
+# ------------------------------------------------------------------------------
 elif part == "Edit & Delete":
     # Add visual separation and main title
     st.divider()
@@ -1072,59 +1155,63 @@ elif part == "Edit & Delete":
         # Render the interactive data editor
         # 'num_rows="dynamic"' enables Add/Delete row functionality
         edited_df_income = st.data_editor(
-            df_income, 
-            num_rows="dynamic", 
+            df_income,
+            num_rows="dynamic",
             use_container_width=True,
-            key="editor_income" # Unique key to prevent conflict
+            key="editor_income",  # Unique key to prevent conflict
         )
 
         # Save Button
         accept = st.button(
-            "💾 Save to Google Sheets", 
-            use_container_width=True, 
-            help="Click to commit changes to the database", 
-            key="btn_save_income"
+            "💾 Save to Google Sheets",
+            use_container_width=True,
+            help="Click to commit changes to the database",
+            key="btn_save_income",
         )
-        
+
         # Trigger update function if button is clicked
         if accept:
             send_update(edited_df_income, "Income")
-        
+
     # ==========================================
     # 3. Expense Tab Logic
     # ==========================================
     with expense:
         # Render the interactive data editor for expenses
         edited_df_expense = st.data_editor(
-            df_expense, 
-            num_rows="dynamic", 
+            df_expense,
+            num_rows="dynamic",
             use_container_width=True,
-            key="editor_expense" # Unique key is critical here
+            key="editor_expense",  # Unique key is critical here
         )
 
         # Save Button
         accept = st.button(
-            "💾 Save to Google Sheets", 
-            use_container_width=True, 
-            help="Click to commit changes to the database", 
-            key="btn_save_expense"
+            "💾 Save to Google Sheets",
+            use_container_width=True,
+            help="Click to commit changes to the database",
+            key="btn_save_expense",
         )
-        
+
         # Trigger update function if button is clicked
         if accept:
             send_update(edited_df_expense, "Expense")
-    
+
+
+# ------------------------------------------------------------------------------
+# MODULE: ASK AI (SMART FINANCIAL ASSISTANT)
+# ------------------------------------------------------------------------------
 elif part == "Ask AI":
     # Add visual separation and main title
     st.divider()
     st.subheader("✨ Smart Financial Assistant")
 
     st.button(
-        "🔴 Reset AI & Chat Memory", 
-        type="primary", 
-        on_click=reset_state, 
-        use_container_width=True, 
-        help="Clears the current conversation and forces SpendSense to re-read your data from scratch. Use this if the AI gets confused."
+        "🔴 Reset AI & Chat Memory",
+        type="primary",
+        on_click=reset_state,
+        use_container_width=True,
+        help="Clears the current conversation and forces SpendSense to re-read your data from scratch. Use this if the AI gets confused.",
     )
 
     # ==========================================
@@ -1139,16 +1226,16 @@ elif part == "Ask AI":
     # ==========================================
     # Only initialize the LLM if it hasn't been created yet to save resources.
     if st.session_state.llm is None:
-        try: 
+        try:
             # Initialize Google Gemini Model
             st.session_state.llm = ChatGoogleGenerativeAI(
-                model="gemini-2.5-flash", 
+                model="gemini-2.5-flash",
                 google_api_key=GOOGLE_API_KEY,
                 # Temperature 0.3 ensures focused and deterministic output,
                 # which is critical for accurate Python/Pandas code generation.
-                temperature=0.3 
+                temperature=0.3,
             )
-            
+
             # Notify user upon successful connection
             st.toast("AI Engine Online & Ready!", icon="🧠")
 
@@ -1160,23 +1247,23 @@ elif part == "Ask AI":
 
             # Case 1: Authentication Issues
             if "api_key" in error_str or "403" in error_str or "permission denied" in error_str:
-                 st.error("🔑 **Authentication Failed.** Invalid API Key. Please check your credentials.", icon="🚫")
+                st.error("🔑 **Authentication Failed.** Invalid API Key. Please check your credentials.", icon="🚫")
 
             # Case 2: Model Unavailability
             elif "not found" in error_str or "404" in error_str:
-                 st.error("🤖 **Model Error.** 'gemini-2.5-flash' not found. Check your API access.", icon="❓")
+                st.error("🤖 **Model Error.** 'gemini-2.5-flash' not found. Check your API access.", icon="❓")
 
             # Case 3: Network/Connection Issues
             elif "connection" in error_str or "failed to connect" in error_str:
-                 st.error("🌐 **Connection Error.** Cannot reach Google Servers.", icon="📡")
-            
+                st.error("🌐 **Connection Error.** Cannot reach Google Servers.", icon="📡")
+
             # Case 4: Quota Limits
             elif "429" in error_str or "quota" in error_str:
-                 st.error("⏳ **Quota Exceeded.** You have hit the rate limit.", icon="🛑")
+                st.error("⏳ **Quota Exceeded.** You have hit the rate limit.", icon="🛑")
 
             # Case 5: Unknown Errors
             else:
-                 st.error(f"❌ **Initialization Failed:** {str(e)}", icon="🚨")
+                st.error(f"❌ **Initialization Failed:** {str(e)}", icon="🚨")
 
     # ==========================================
     # 3. Memory & Context Setup
@@ -1184,13 +1271,17 @@ elif part == "Ask AI":
     # Initialize conversation memory if not present
     if st.session_state.agent_memory is None:
         st.session_state.agent_memory = ConversationBufferMemory(
-            memory_key="chat_history", 
-            return_messages=True
-        )   
+            memory_key="chat_history",
+            return_messages=True,
+        )
 
     # Check if data contains valid records before starting the agent
-    data_ready = (df_expense is not None) and (not df_expense.empty) and \
-                 (df_income is not None) and (not df_income.empty)
+    data_ready = (
+        (df_expense is not None)
+        and (not df_expense.empty)
+        and (df_income is not None)
+        and (not df_income.empty)
+    )
 
     # ==========================================
     # 4. Agent Creation
@@ -1257,8 +1348,8 @@ elif part == "Ask AI":
                     prefix=custom_prefix,            # Inject custom rules
                     agent_executor_kwargs={
                         "memory": st.session_state.agent_memory,
-                        "handle_parsing_errors": True
-                    }
+                        "handle_parsing_errors": True,
+                    },
                 )
 
             except Exception as e:
@@ -1267,7 +1358,7 @@ elif part == "Ask AI":
 
                 if "dataframe" in error_str or "index" in error_str:
                     st.error("📊 **Data Error.** Complex dataframe structure detected.", icon="📉")
-                
+
                 elif "llm" in error_str or "none" in error_str:
                     st.error("🧠 **AI Error.** LLM not initialized properly.", icon="🚫")
 
@@ -1289,16 +1380,16 @@ elif part == "Ask AI":
             # If message contains a plot/image, display it first
             if "image" in msg:
                 st.image(msg["image"])
-        
+
                 # Add Download Button for the plot
                 st.download_button(
                     label="📥 Download Plot",
                     data=msg["image"],
                     file_name="analysis_chart.png",
                     mime="image/png",
-                    key=f"download_btn_{i}"
+                    key=f"download_btn_{i}",
                 )
-            
+
             # Display text content
             st.markdown(msg["content"])
 
@@ -1306,11 +1397,11 @@ elif part == "Ask AI":
     # B. Capture User Input
     # ------------------------------------------
     if prompt_text := st.chat_input("💬 Ask questions about your data..."):
-        
+
         # Validation: Check if data exists
         if not data_ready:
             st.warning("⚠️ No data found! Please upload a file first.", icon="🚫")
-        
+
         else:
             # 1. Save and Display User Message
             st.session_state.messages.append({"role": "human", "content": prompt_text})
@@ -1325,7 +1416,7 @@ elif part == "Ask AI":
                     # Invoke Agent
                     response = st.session_state.agent_executor.invoke(
                         {"input": prompt_text},
-                        {"callbacks": [st_callback]}
+                        {"callbacks": [st_callback]},
                     )
 
                     # ------------------------------------------
@@ -1333,10 +1424,10 @@ elif part == "Ask AI":
                     # ------------------------------------------
                     # Check if Matplotlib has an active figure
                     if plt.get_fignums():
-                        
+
                         # Capture the plot
-                        fig = plt.gcf() 
-                        st.pyplot(fig) 
+                        fig = plt.gcf()
+                        st.pyplot(fig)
 
                         # Save plot to buffer
                         img_buffer = io.BytesIO()
@@ -1349,7 +1440,7 @@ elif part == "Ask AI":
                             data=img_buffer,
                             file_name="analysis_chart.png",
                             mime="image/png",
-                            key=f"download_btn_{len(st.session_state.messages)}"
+                            key=f"download_btn_{len(st.session_state.messages)}",
                         )
 
                         # Display Text Response
@@ -1358,15 +1449,15 @@ elif part == "Ask AI":
 
                         # Save Text + Image to History
                         st.session_state.messages.append({
-                            "role": "ai", 
-                            "content": response["output"], 
-                            "image": img_buffer
+                            "role": "ai",
+                            "content": response["output"],
+                            "image": img_buffer,
                         })
-                        
+
                         # Clear plot to prevent overlapping
                         plt.clf()
                         plt.close()
-                        
+
                     else:
                         # ------------------------------------------
                         # D. Handle Text-Only Responses
@@ -1376,8 +1467,8 @@ elif part == "Ask AI":
 
                         # Save Text to History
                         st.session_state.messages.append({
-                            "role": "ai", 
-                            "content": response["output"]
+                            "role": "ai",
+                            "content": response["output"],
                         })
 
                 except Exception as e:
