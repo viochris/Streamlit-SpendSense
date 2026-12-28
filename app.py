@@ -198,7 +198,11 @@ if part == "Expense":
                 else:
                     # Clean markdown formatting to get raw JSON string
                     processed_response = response.text.replace("```json", "").replace("```", "").strip()
-                    st.session_state.scanned_data = json.loads(processed_response)
+                    try:
+                        st.session_state.scanned_data = json.loads(processed_response)
+                    except json.JSONDecodeError:
+                        st.error("⚠️ The AI reply could not be read. Please process the image again.")
+                        st.stop()
 
         # UI Feedback for empty state
         if st.session_state.scanned_data is None:
@@ -416,7 +420,11 @@ elif part == "Income":
                 else:
                     # Clean markdown formatting to get raw JSON string
                     processed_response = response.text.replace("```json", "").replace("```", "").strip()
-                    st.session_state.scanned_data = json.loads(processed_response)
+                    try:
+                        st.session_state.scanned_data = json.loads(processed_response)
+                    except json.JSONDecodeError:
+                        st.error("⚠️ The AI reply could not be read. Please process the image again.")
+                        st.stop()
 
         # UI Feedback for empty state
         if st.session_state.scanned_data is None:
