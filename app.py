@@ -591,10 +591,9 @@ elif part == "Dashboard":
 
     # Pre-process: Extract Date Components for filtering and grouping
     for df in [df_expense, df_income]:
-        if not df.empty:
-            df["Day"] = df["DateTime"].dt.day
-            df["Month"] = df["DateTime"].dt.month_name()
-            df["Year"] = df["DateTime"].dt.year
+        df["Day"] = df["DateTime"].dt.day
+        df["Month"] = df["DateTime"].dt.month_name()
+        df["Year"] = df["DateTime"].dt.year
 
     # Define standard month order for sorting logic
     month_order = [
@@ -916,10 +915,9 @@ elif part == "Comparison":
     # Pre-process Data: Extract Date Components for Analysis
     # We add 'Day', 'Month', and 'Year' columns to facilitate grouping.
     for df in [df_expense, df_income]:
-        if not df.empty:
-            df["Day"] = df["DateTime"].dt.day
-            df["Month"] = df["DateTime"].dt.month_name()
-            df["Year"] = df["DateTime"].dt.year
+        df["Day"] = df["DateTime"].dt.day
+        df["Month"] = df["DateTime"].dt.month_name()
+        df["Year"] = df["DateTime"].dt.year
 
     # Define standard month order for sorting
     month_order = [
