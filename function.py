@@ -2,13 +2,11 @@
 # 0. REQUIRED LIBRARIES & DEPENDENCIES
 # ==============================================================================
 # --- Standard Libraries ---
-import datetime
 import json
 import time
 
 # --- Third-Party Utility Libraries ---
 import gspread
-import numpy as np
 import pandas as pd
 
 # --- Web Dashboard Framework ---
