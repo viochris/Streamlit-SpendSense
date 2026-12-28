@@ -121,18 +121,19 @@ def get_expense():
     Fetches all expense records from the 'Expense' worksheet.
     Returns a pandas DataFrame containing the formatted data.
     """
-    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total", "Date", "Day", "Month", "Year"])
+    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total"])
 
     # Check if the worksheet has data (row count > 1 means header + data exists)
     if len(ws_expense.col_values(1)) > 1:
         data = ws_expense.get_all_records()
         df = pd.DataFrame(data)
-        # Convert string timestamp to datetime objects for analysis
-        df["DateTime"] = pd.to_datetime(df["DateTime"])
     else:
         # Notify user via Streamlit if the sheet is empty
         st.info("No Report for Expense")
 
+    # Convert string timestamp to datetime objects for analysis
+    df["DateTime"] = pd.to_datetime(df["DateTime"])
+    
     return df
 
 def get_income():
@@ -140,18 +141,19 @@ def get_income():
     Fetches all income records from the 'Income' worksheet.
     Returns a pandas DataFrame containing the formatted data.
     """
-    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total", "Date", "Day", "Month", "Year"])
+    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total"])
 
     # Check if the worksheet has data (row count > 1 means header + data exists)
     if len(ws_income.col_values(1)) > 1:
         data = ws_income.get_all_records()
         df = pd.DataFrame(data)
-        # Convert string timestamp to datetime objects for analysis
-        df["DateTime"] = pd.to_datetime(df["DateTime"])
         
     else:
         # Notify user via Streamlit if the sheet is empty
         st.info("No Report for Income")
+
+    # Convert string timestamp to datetime objects for analysis
+    df["DateTime"] = pd.to_datetime(df["DateTime"])
 
     return df
 
