@@ -165,6 +165,11 @@ def send_update(edited_df, type_name):
         edited_df (DataFrame): The modified data from Streamlit Data Editor.
         type_name (str): The target sheet name ("Income" or "Expense").
     """
+
+    required = edited_df[["DateTime", "Place Name", "Category", "Total"]]
+    if required.isna().any().any() or (required.astype(str) == "").any().any():
+        st.error("⚠️ Some rows are incomplete. Fill in every column or delete the empty row.")
+        return False
     
     # Initialize worksheet connections
     ws_main = sh.worksheet(type_name)
