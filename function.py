@@ -121,7 +121,7 @@ def get_expense():
     Fetches all expense records from the 'Expense' worksheet.
     Returns a pandas DataFrame containing the formatted data.
     """
-    df = pd.DataFrame()
+    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total", "Date", "Day", "Month", "Year"])
 
     # Check if the worksheet has data (row count > 1 means header + data exists)
     if len(ws_expense.col_values(1)) > 1:
@@ -140,7 +140,7 @@ def get_income():
     Fetches all income records from the 'Income' worksheet.
     Returns a pandas DataFrame containing the formatted data.
     """
-    df = pd.DataFrame()
+    df = pd.DataFrame(columns=["DateTime", "Place Name", "Category", "Total", "Date", "Day", "Month", "Year"])
 
     # Check if the worksheet has data (row count > 1 means header + data exists)
     if len(ws_income.col_values(1)) > 1:
