@@ -97,6 +97,15 @@ with st.sidebar:
         help="Select the module you want to access."
     )
 
+if part in ["Ask AI", "Edit & Delete"]:
+    password = st.text_input("🔒 Access password", type="password")
+    if password == "":
+        st.info("This feature is protected. Enter the password to continue.")
+        st.stop()
+    elif password != st.secrets.get("app_password"):
+        st.error("❌ Wrong password. Please try again.")
+        st.stop()
+
 # ==========================================
 # 4. APPLICATION LOGIC
 # ==========================================
