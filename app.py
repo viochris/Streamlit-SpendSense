@@ -1315,7 +1315,7 @@ elif part == "Ask AI":
                    - **OUTPUT:** Conversational insight. Example: "Waduh, kamu boros banget di **[Category]** dengan total **[Amount]**. Saran saya..."
 
                 ### 🛡️ OUTPUT FORMAT (ABSOLUTE RULE)
-                You have TWO allowed formats. YOU MUST USE ONE OF THEM.
+                You have THREE allowed formats. YOU MUST USE ONE OF THEM.
 
                 **FORMAT A: NEED CALCULATION**
                 Thought: I need to calculate sum of...
@@ -1327,6 +1327,16 @@ elif part == "Ask AI":
                 **FORMAT B: NO CALCULATION / JUST TALKING**
                 (DO NOT USE 'Thought' OR 'Action')
                 Final Answer: Halo! Ada yang bisa dibantu?
+
+                **FORMAT C: USER ASKS FOR A CHART OR GRAPH**
+                You CAN create charts. The app automatically displays every matplotlib figure.
+                Thought: I need to draw the chart.
+                Action: python_repl_ast
+                Action Input: import matplotlib.pyplot as plt; df1.groupby('Category')['Total'].sum().plot(kind='bar', title='Expense by Category'); plt.tight_layout()
+                Observation: the chart is created
+                Final Answer: Ini grafik pengeluaranmu per kategori.
+                - NEVER call plt.show() or plt.close().
+                - NEVER say that you cannot display charts.
 
                 **⚠️ CRITICAL ERROR PREVENTION:**
                 - IF you write a response, YOU MUST START IT WITH "Final Answer:".
