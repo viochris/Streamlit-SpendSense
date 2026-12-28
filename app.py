@@ -592,7 +592,7 @@ elif part == "Dashboard":
     # Pre-process: Extract Date Components for filtering and grouping
     for df in [df_expense, df_income]:
         if not df.empty:
-            df["Date"] = df["DateTime"].dt.day
+            df["Day"] = df["DateTime"].dt.day
             df["Month"] = df["DateTime"].dt.month_name()
             df["Year"] = df["DateTime"].dt.year
 
@@ -646,8 +646,8 @@ elif part == "Dashboard":
         df_expense = df_expense[(df_expense["Month"] == selected_month) & (df_expense["Year"] == selected_year)]
         df_income = df_income[(df_income["Month"] == selected_month) & (df_income["Year"] == selected_year)]
         
-        # Set X-Axis to 'Date' (1-31) for line charts
-        col_for_lineplot_x = "Date"
+        # Set X-Axis to 'Day' (1-31) for line charts
+        col_for_lineplot_x = "Day"
 
     # --- FILTER OPTION B: YEARLY VIEW ---
     elif chosed_filter_mode == "Yearly":
