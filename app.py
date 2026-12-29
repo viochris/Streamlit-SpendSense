@@ -474,10 +474,52 @@ elif part == "Income":
             model_id = "gemini-2.5-flash"
 
             # Execute API Call
-            response = client.models.generate_content(
-                model=model_id,
-                contents=[img, prompt],
-            )
+            try:
+                response = client.models.generate_content(
+                    model=model_id,
+                    contents=[img, prompt],
+                )
+            except Exception as e:
+                error_str = str(e).lower()
+
+                # Case 1: Rate Limit / Quota Exhausted
+                if "429" in error_str or "quota" in error_str or "resource_exhausted" in error_str:
+                    st.error("⏳ **Quota Exceeded.** Please wait a moment or use Manual Entry.")
+
+                # Case 2: Authentication / Invalid API Key
+                elif (
+                    "api_key" in error_str
+                    or "api key" in error_str
+                    or "401" in error_str
+                    or "403" in error_str
+                    or "permission_denied" in error_str
+                ):
+                    st.error("🔑 **Authentication Failed.** Please check the API key.")
+
+                # Case 3: Model Not Found
+                elif "404" in error_str or "not found" in error_str:
+                    st.error("🤖 **Model Error.** The AI model is unavailable. Please check the model ID.")
+
+                # Case 4: Server Overloaded / Temporary Outage
+                elif "500" in error_str or "503" in error_str or "unavailable" in error_str or "overloaded" in error_str:
+                    st.error("🛠️ **Service Busy.** Google AI servers are temporarily overloaded. Please try again shortly.")
+
+                # Case 5: Network / Connection Timeout
+                elif "connection" in error_str or "timeout" in error_str or "timed out" in error_str:
+                    st.error("🌐 **Connection Error.** Could not reach the AI server. Check your internet connection.")
+
+                # Case 6: Invalid Input / Safety Filter
+                elif "400" in error_str or "invalid_argument" in error_str or "safety" in error_str:
+                    st.error("⚠️ **Invalid Image Input.** The image could not be processed. Please upload a clearer photo.")
+
+                # Case 7: Unknown / Fallback Error
+                else:
+                    st.error(
+                        "❌ **Scan Failed.** The AI service is not available right now. "
+                        "Please try again or use Manual Entry."
+                    )
+
+                st.stop()
 
             # 4. Response Parsing & Error Handling
             if response.text and not response.text.strip() == "":
