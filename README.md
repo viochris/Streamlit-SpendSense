@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/App-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
-![Gemini](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-8E75B2?logo=googlegemini&logoColor=white)
+![Gemini](https://img.shields.io/badge/AI-Gemini%203.6%20Flash-8E75B2?logo=googlegemini&logoColor=white)
 ![LangChain](https://img.shields.io/badge/Agent-LangChain-1C3C3C)
 ![Google Sheets](https://img.shields.io/badge/Database-Google%20Sheets-34A853?logo=googlesheets&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
@@ -176,7 +176,7 @@ Choose a screen from **Navigation Mode** in the sidebar. The six screens share t
 | Layer | Tool | Role |
 | :--- | :--- | :--- |
 | **Interface** | Streamlit | Pages, forms, camera and file input, data editor, and chat |
-| **Vision AI** | Google Gemini 2.5 Flash | Reads receipts and proofs of income |
+| **Vision AI** | Google Gemini 3.6 Flash | Reads receipts and proofs of income |
 | **Agent** | LangChain Pandas DataFrame Agent | Turns questions into Pandas and Matplotlib code |
 | **Database** | Google Sheets through `gspread` | Stores records and temporary backups |
 | **Data processing** | Pandas | Filtering, grouping, and date handling |
@@ -222,7 +222,7 @@ flowchart TD
 
 The spreadsheet keeps four columns for each record, which are `DateTime`, `Place Name`, `Category`, and `Total`. In the income worksheet, `Place Name` holds the source of the money. Day, month, and year are not stored, because the app calculates them from `DateTime` whenever it needs them for filters and charts. This avoids storing the same information twice. If you correct the date of a record, its day, month, and year follow automatically the next time the data is loaded, so the filters can never disagree with the stored date.
 
-The assistant works on a copy of the data that is taken when the agent is created. After you add or change records, press **Reset AI & Chat Memory** so that it reads the newest data. This also clears the conversation. The assistant is available only when both the income and the expense worksheets contain at least one record. Gemini 2.5 Flash is used with a low temperature of 0.3 to keep the generated code focused. If an error occurs, such as an exhausted quota or an invalid key, the app shows a message that describes the likely cause.
+The assistant works on a copy of the data that is taken when the agent is created. After you add or change records, press **Reset AI & Chat Memory** so that it reads the newest data. This also clears the conversation. The assistant is available only when both the income and the expense worksheets contain at least one record. Gemini 3.6 Flash is used with a low temperature of 0.3 to keep the generated code focused. If an error occurs, such as an exhausted quota or an invalid key, the app shows a message that describes the likely cause.
 
 ### 🏷️ Categories
 * **Expense** categories are Food, Beverage, Electronics, Transportation, Insurance, Entertainment, Investment, and Unknown. During scanning, Gemini is asked to choose one of these, and the form falls back to Unknown if the suggestion does not match. You can always pick another category before saving. In this list, Investment means money that you spend on buying an asset, and Unknown is meant for purchases that do not clearly belong anywhere else.
