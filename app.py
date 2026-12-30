@@ -195,7 +195,7 @@ if part == "Expense":
                 If the image is too blurry or unclear, return exactly: "Image is unclear, please retake".
             """
 
-            model_id = "gemini-2.5-flash"
+            model_id = "gemini-3.6-flash"
 
             # Execute API Call
             try:
@@ -471,7 +471,7 @@ elif part == "Income":
                 If the image is too blurry or unclear, return exactly: "Image is unclear, please retake".
             """
 
-            model_id = "gemini-2.5-flash"
+            model_id = "gemini-3.6-flash"
 
             # Execute API Call
             try:
@@ -1313,7 +1313,7 @@ elif part == "Ask AI":
         try:
             # Initialize Google Gemini Model
             st.session_state.llm = ChatGoogleGenerativeAI(
-                model="gemini-2.5-flash",
+                model="gemini-3.6-flash",
                 google_api_key=GOOGLE_API_KEY,
                 # Temperature 0.3 ensures focused and deterministic output,
                 # which is critical for accurate Python/Pandas code generation.
@@ -1335,7 +1335,7 @@ elif part == "Ask AI":
 
             # Case 2: Model Unavailability
             elif "not found" in error_str or "404" in error_str:
-                st.error("🤖 **Model Error.** 'gemini-2.5-flash' not found. Check your API access.", icon="❓")
+                st.error("🤖 **Model Error.** 'gemini-3.6-flash' not found. Check your API access.", icon="❓")
 
             # Case 3: Network/Connection Issues
             elif "connection" in error_str or "failed to connect" in error_str:
@@ -1494,7 +1494,7 @@ elif part == "Ask AI":
 
         # Validation: Check if data exists
         if not data_ready:
-            st.warning("⚠️ No data found! Please upload a file first.", icon="🚫")
+            st.warning("⚠️ No data found! Please add at least one Income and one Expense record first.", icon="🚫")
 
         else:
             # 1. Save and Display User Message
